@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>余凡后台管理系统</title>
+    <style>
+        :root {
+            --primary-color: #4D7FFF;
+            --primary-hover: #3D66CC;
+            --bg-color: #F7F8FA;
+            --sidebar-bg: #FFFFFF;
+            --card-bg: #FFFFFF;
+            --text-main: #1F2329;
+            --text-sub: #8F959E;
+            --border-color: #DEE0E3;
+            --danger-color: #F54A45;
+            --success-color: #34C759;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg-color); color: var(--text-main); height: 100vh; display: flex; overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 240px; background: var(--sidebar-bg); border-right: 1px solid var(--border-color); display: flex; flex-direction: column; padding: 20px 0; }
+        .logo { font-size: 20px; font-weight: bold; color: var(--primary-color); padding: 0 24px 20px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px; }
+        .nav-menu { flex: 1; padding: 20px 12px; display: flex; flex-direction: column; gap: 8px; }
+        .nav-item { padding: 12px 16px; border-radius: 8px; cursor: pointer; transition: all 0.2s; font-size: 15px; color: var(--text-main); display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover { background: #F2F3F5; }
+        .nav-item.active { background: #E6F0FF; color: var(--primary-color); font-weight: 500; }
+        .nav-icon { width: 20px; height: 20px; opacity: 0.8; }
+        
+        /* Main Content */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { height: 64px; background: var(--card-bg); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+        .header-title { font-size: 18px; font-weight: 600; }
+        .user-info { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-sub); }
+        .avatar { width: 32px; height: 32px; background: var(--primary-color); border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        .content-body { flex: 1; padding: 32px; overflow-y: auto; }
+        
+        /* Modules */
+        .module-section { display: none; animation: fadeIn 0.3s ease; }
+        .module-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card { background: var(--card-bg); border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 24px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .card-title { font-size: 16px; font-weight: 600; }
+        
+        /* Tables */
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border-color); font-size: 14px; }
+        .data-table th { color: var(--text-sub); font-weight: 500; background: #F7F8FA; }
+        .data-table tr:last-child td { border-bottom: none; }
+        .action-btn { cursor: pointer; color: var(--primary-color); margin-right: 8px; border: none; background: none; font-size: 14px; }
+        .action-btn.delete { color: var(--danger-color); }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #E6F0FF; color: var(--primary-color); }
+
+        /* Buttons & Inputs */
+        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-outline { background: white; border: 1px solid var(--border-color); color: var(--text-main); }
+        .btn-outline:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--text-sub); }
+        .form-input, .form-select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; transition: all 0.2s; }
+        .form-input:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 2px rgba(77, 127, 255, 0.1); }
+        
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .modal { background: white; border-radius: 12px; width: 400px; padding: 24px; box-shadow: 0 8px 30px rgba(0,0,0,0.12); }
+        .modal-header { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+        .modal-footer { margin-top: 24px; display: flex; justify-content: flex-end; gap: 12px; }
+
+        /* Background Preview */
+        .bg-preview { width: 100%; height: 160px; border-radius: 8px; border: 2px dashed var(--border-color); display: flex; align-items: center; justify-content: center; margin-bottom: 16px; background-size: cover; background-position: center; position: relative; overflow: hidden; }
+        .color-option { width: 32px; height: 32px; border-radius: 50%; cursor: pointer; border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.1); display: inline-block; margin-right: 8px; }
+        .color-option.active { transform: scale(1.1); box-shadow: 0 0 0 2px var(--primary-color); }
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z"/></svg>
+            余凡后台管理
+        </div>
+        <div class="nav-menu">
+            <div class="nav-item active" onclick="switchTab('nodes')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                视频节点管理
+            </div>
+            <div class="nav-item" onclick="switchTab('background')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                背景主题设置
+            </div>
+            <div class="nav-item" onclick="syncNewNodes()" style="color: #2ed573;">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                同步新线路
+            </div>
+            <div class="nav-item" onclick="window.open('video_parser_demo.html', '_blank')">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                前往前端页面
+            </div>
+        </div>
+        <input type="file" id="import-file" style="display: none;" onchange="handleImport(this)">
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="header">
+            <div class="header-title">视频节点管理</div>
+            <div class="user-info">
+                <span>管理员</span>
+                <div class="avatar">余</div>
+            </div>
+        </div>
+
+        <div class="content-body">
+            
+            <!-- Nodes Module -->
+            <div id="module-nodes" class="module-section active">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">节点列表 (API接口)</div>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn btn-outline" onclick="resetDefaults()">恢复默认</button>
+                            <button class="btn btn-outline" onclick="exportConfig()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                导出配置
+                            </button>
+                            <button class="btn btn-outline" onclick="triggerImport()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                导入配置
+                            </button>
+                            <button class="btn btn-primary" onclick="showAddModal()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                新增节点
+                            </button>
+                            <input type="file" id="file-import" style="display: none" accept=".json,.txt" onchange="handleImport(this)">
+                        </div>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>节点名称</th>
+                                <th>解析地址/URL</th>
+                                <th>分组</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="nodes-table-body">
+                            <!-- JS Generated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Background Module -->
+            <div id="module-background" class="module-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">背景预览</div>
+                    </div>
+                    <div class="bg-preview" id="bg-preview-box">
+                        <div style="background: rgba(255,255,255,0.8); padding: 8px 16px; border-radius: 20px; font-weight: 500;">当前预览效果</div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">背景模式</label>
+                        <select class="form-select" id="bg-mode" onchange="updateBgSettings()">
+                            <option value="gradient">豆包渐变 (默认)</option>
+                            <option value="image">自定义图片</option>
+                            <option value="dynamic">动态粒子 (科幻)</option>
+                            <option value="video">动态视频 (URL)</option>
+                        </select>
+                    </div>
+
+                    <div id="setting-gradient" class="bg-settings-panel">
+                        <label class="form-label">预设主题</label>
+                        <div style="display: flex; gap: 10px;">
+                            <div class="color-option" style="background: linear-gradient(180deg, #E6F0FF 0%, #F7F8FA 100%)" onclick="setGradient('#E6F0FF', '#F7F8FA')"></div>
+                            <div class="color-option" style="background: linear-gradient(180deg, #FFF0F5 0%, #FFF8F0 100%)" onclick="setGradient('#FFF0F5', '#FFF8F0')"></div>
+                            <div class="color-option" style="background: linear-gradient(180deg, #F0FFF4 0%, #F7FAFC 100%)" onclick="setGradient('#F0FFF4', '#F7FAFC')"></div>
+                            <div class="color-option" style="background: linear-gradient(180deg, #2d3436 0%, #000000 100%)" onclick="setGradient('#2d3436', '#000000')"></div>
+                        </div>
+                    </div>
+
+                    <div id="setting-image" class="bg-settings-panel" style="display: none;">
+                        <label class="form-label">图片链接</label>
+                        <input type="text" class="form-input" id="bg-image-url" placeholder="请输入图片URL (例如: https://example.com/bg.jpg)" oninput="updatePreview()">
+                    </div>
+
+                    <div id="setting-video" class="bg-settings-panel" style="display: none;">
+                        <label class="form-label">本地视频上传 (支持MP4/WebM)</label>
+                        <input type="file" class="form-input" id="bg-video-file" accept="video/*" onchange="handleVideoUpload(this)">
+                        <div id="video-status" style="font-size:12px;color:#8F959E;margin-top:8px;display:none;"></div>
+                        <div style="font-size:12px;color:#8F959E;margin-top:4px;">提示：视频将保存在本地浏览器中，刷新不会丢失。请不要上传过大的文件(建议<50MB)。</div>
+                    </div>
+
+                    <div style="margin-top: 24px;">
+                        <button class="btn btn-primary" onclick="saveBackground()">保存背景设置</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Add/Edit Modal -->
+    <div class="modal-overlay" id="node-modal">
+        <div class="modal">
+            <div class="modal-header">新增节点</div>
+            <div class="form-group">
+                <label class="form-label">节点名称</label>
+                <input type="text" class="form-input" id="node-name" placeholder="例如: 线路1 [虾米]">
+            </div>
+            <div class="form-group">
+                <label class="form-label">接口地址/URL</label>
+                <input type="text" class="form-input" id="node-url" placeholder="例如: https://jx.xmflv.com/?url=">
+            </div>
+            <div class="form-group">
+                <label class="form-label">分组</label>
+                <select class="form-select" id="node-group">
+                    <option value="🏆 4K纯净 (画质优先)">🏆 4K纯净 (画质优先)</option>
+                    <option value="🚀 极速解析 (速度优先)">🚀 极速解析 (速度优先)</option>
+                    <option value="️ 备用接口 (兼容性)">️ 备用接口 (兼容性)</option>
+                    <option value="自定义分组">自定义分组</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveNode()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 默认配置数据
+        const DEFAULT_CONFIG = {
+            nodes: [
+                { name: "线路1 [虾米] - 4K/1080P | 推荐首选", url: "https://jx.xmflv.com/?url=", group: "🏆 4K纯净 (画质优先)" },
+                { name: "线路2 [4KDV] - 专线4K | 极致画质", url: "https://jx.4kdv.com/?url=", group: "🏆 4K纯净 (画质优先)" },
+                { name: "线路3 [盘古] - 极速秒播 | 稳定", url: "https://www.pangujiexi.com/pangu/?url=", group: "🏆 4K纯净 (画质优先)" },
+                { name: "线路4 [云析] - 高清画质 | 国际", url: "https://jx.yparse.com/index.php?url=", group: "🏆 4K纯净 (画质优先)" },
+                { name: "线路5 [JY] - 简洁无广 | 极速", url: "https://jx.playerjy.com/?url=", group: "🚀 极速解析 (速度优先)" },
+                { name: "线路6 [8090] - 快速稳定", url: "https://www.8090g.cn/jiexi/?url=", group: "🚀 极速解析 (速度优先)" },
+                { name: "线路7 [M3U8] - 移动端适配", url: "https://jx.m3u8.tv/jiexi/?url=", group: "🚀 极速解析 (速度优先)" },
+                { name: "线路8 [CK] - 全网通用VIP", url: "https://www.ckplayer.vip/jiexi/?url=", group: "🚀 极速解析 (速度优先)" },
+                { name: "线路9 [1907] - 经典老牌 | 全球", url: "https://im1907.top/?jx=", group: "️ 备用接口 (兼容性)" },
+                { name: "线路10 [夜幕] - 智能解析", url: "https://www.yemu.xyz/?url=", group: "️ 备用接口 (兼容性)" },
+                { name: "线路11 [冰豆] - 备用推荐", url: "https://bd.jx.cn/?url=", group: "️ 备用接口 (兼容性)" }
+            ],
+            background: {
+                mode: 'gradient',
+                value: 'linear-gradient(180deg, #E6F0FF 0%, #F7F8FA 100%)',
+                image: '',
+                videoUrl: ''
+            }
+        };
+
+        let currentConfig = { ...DEFAULT_CONFIG };
+        let editingIndex = -1;
+
+        // DB Helper
+        const DB_NAME = 'YuFanPlayerDB';
+        const STORE_NAME = 'assets';
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, 1);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = (e) => resolve(e.target.result);
+                request.onerror = (e) => reject(e);
+            });
+        }
+
+        async function saveFileToDB(key, file) {
+            try {
+                const db = await initDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    store.put(file, key);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = (e) => reject(e);
+                });
+            } catch(e) {
+                console.error("DB Save Error:", e);
+                alert("本地数据库保存失败，可能是浏览器权限限制(如file://协议)。请尝试使用http服务器运行。");
+            }
+        }
+
+        // 视频上传处理
+        async function handleVideoUpload(input) {
+            const file = input.files[0];
+            if(!file) return;
+            
+            if(file.size > 100 * 1024 * 1024) {
+                alert('视频文件过大，建议小于100MB');
+                input.value = '';
+                return;
+            }
+
+            const status = document.getElementById('video-status');
+            status.style.display = 'block';
+            status.style.color = '#ffa502';
+            status.innerText = '正在缓存视频...';
+
+            await saveFileToDB('bgVideo', file);
+            
+            status.style.color = '#2ed573';
+            status.innerText = '视频已缓存 (本地)';
+            
+            // Preview
+            const url = URL.createObjectURL(file);
+            const preview = document.getElementById('bg-preview-box');
+            preview.style.background = '#000';
+            preview.innerHTML = `<video src="${url}" autoplay muted loop style="width:100%;height:100%;object-fit:cover;"></video>`;
+        }
+
+        // 同步新线路
+        function syncNewNodes() {
+            if(confirm('将把现有的节点列表更新为最新版本(包含新增的VIP线路)，自定义节点将被保留在列表末尾吗？\n\n点击[确定]覆盖更新(保留自定义)，点击[取消]仅追加缺失节点。')) {
+                 // Strategy: Keep user's custom nodes if they are not in default list? 
+                 // Simple strategy: Overwrite with default, then append any user nodes that were not in default?
+                 // Let's just merge: Add any from DEFAULT that are missing in current.
+                 const currentUrls = new Set(currentConfig.nodes.map(n => n.url));
+                 let addedCount = 0;
+                 
+                 DEFAULT_CONFIG.nodes.forEach(defNode => {
+                     if(!currentUrls.has(defNode.url)) {
+                         currentConfig.nodes.push(defNode);
+                         addedCount++;
+                     }
+                 });
+                 
+                 saveConfig();
+                 renderNodes();
+                 alert(`同步完成！新增了 ${addedCount} 条线路。`);
+            }
+        }
+
+        // 初始化
+        window.onload = function() {
+            loadConfig();
+            renderNodes();
+            
+            // Init BG UI from config
+            if(currentConfig.background) {
+                const bg = currentConfig.background;
+                document.getElementById('bg-mode').value = bg.mode || 'gradient';
+                if(bg.image) document.getElementById('bg-image-url').value = bg.image;
+                
+                if(bg.mode === 'video-blob' || bg.mode === 'video') {
+                     document.getElementById('bg-mode').value = 'video'; // UI shows video
+                     if (bg.mode === 'video-blob') {
+                         document.getElementById('video-status').style.display = 'block';
+                         document.getElementById('video-status').innerText = '当前使用已上传的本地视频';
+                         document.getElementById('video-status').style.color = '#2ed573';
+                     }
+                }
+            }
+            updateBgSettings(); 
+        };
+
+        // 加载配置
+        function loadConfig() {
+            const saved = localStorage.getItem('yuFanConfig');
+            if (saved) {
+                try {
+                    currentConfig = JSON.parse(saved);
+                    // Merge with defaults if structure changed
+                    if (!currentConfig.nodes) currentConfig.nodes = DEFAULT_CONFIG.nodes;
+                    if (!currentConfig.background) currentConfig.background = DEFAULT_CONFIG.background;
+                } catch(e) {
+                    console.error('Config load error', e);
+                    currentConfig = DEFAULT_CONFIG;
+                }
+            } else {
+                currentConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+            }
+        }
+
+        // 保存配置
+        function saveConfig() {
+            localStorage.setItem('yuFanConfig', JSON.stringify(currentConfig));
+        }
+
+        // 渲染节点列表
+        function renderNodes() {
+            const tbody = document.getElementById('nodes-table-body');
+            tbody.innerHTML = '';
+            
+            currentConfig.nodes.forEach((node, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${node.name}</td>
+                    <td><span style="color:#8F959E;font-size:12px;">${node.url}</span></td>
+                    <td><span class="tag">${node.group}</span></td>
+                    <td>
+                        <button class="action-btn" onclick="editNode(${index})">编辑</button>
+                        <button class="action-btn delete" onclick="deleteNode(${index})">删除</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 切换Tab
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            document.querySelectorAll('.module-section').forEach(sec => sec.classList.remove('active'));
+            document.getElementById(`module-${tab}`).classList.add('active');
+            
+            const titles = { 'nodes': '视频节点管理', 'background': '背景主题设置' };
+            document.querySelector('.header-title').textContent = titles[tab];
+        }
+
+        // 节点操作
+        function showAddModal() {
+            editingIndex = -1;
+            document.querySelector('.modal-header').textContent = '新增节点';
+            document.getElementById('node-name').value = '';
+            document.getElementById('node-url').value = '';
+            document.getElementById('node-group').value = '🏆 4K纯净 (画质优先)';
+            document.getElementById('node-modal').style.display = 'flex';
+        }
+
+        function editNode(index) {
+            editingIndex = index;
+            const node = currentConfig.nodes[index];
+            document.querySelector('.modal-header').textContent = '编辑节点';
+            document.getElementById('node-name').value = node.name;
+            document.getElementById('node-url').value = node.url;
+            
+            // Check if group exists in select, if not add it or set custom
+            const select = document.getElementById('node-group');
+            let groupExists = false;
+            for(let i=0; i<select.options.length; i++) {
+                if(select.options[i].value === node.group) groupExists = true;
+            }
+            if(!groupExists) {
+                // If custom group, simple logic: just select custom or first one
+                // For simplicity, we default to first if not found, or could add dynamic option
+            }
+            select.value = node.group;
+            
+            document.getElementById('node-modal').style.display = 'flex';
+        }
+
+        function deleteNode(index) {
+            if(confirm('确定要删除这个节点吗？')) {
+                currentConfig.nodes.splice(index, 1);
+                saveConfig();
+                renderNodes();
+            }
+        }
+
+        function saveNode() {
+            const name = document.getElementById('node-name').value.trim();
+            const url = document.getElementById('node-url').value.trim();
+            const group = document.getElementById('node-group').value;
+
+            if(!name || !url) {
+                alert('请填写完整信息');
+                return;
+            }
+
+            const newNode = { name, url, group };
+
+            if(editingIndex === -1) {
+                currentConfig.nodes.push(newNode);
+            } else {
+                currentConfig.nodes[editingIndex] = newNode;
+            }
+
+            saveConfig();
+            renderNodes();
+            closeModal();
+        }
+
+        function closeModal() {
+            document.getElementById('node-modal').style.display = 'none';
+        }
+
+        function resetDefaults() {
+            if(confirm('确定恢复默认配置吗？所有自定义数据将丢失。')) {
+                localStorage.removeItem('yuFanConfig');
+                loadConfig();
+                renderNodes();
+                // Reset UI to default state manually or reload
+                document.getElementById('bg-mode').value = 'gradient';
+                updateBgSettings();
+                alert('已恢复默认');
+            }
+        }
+
+        // 导出配置
+        function exportConfig() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentConfig, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "yufan_config.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        // 导入功能 (模拟上传入口文件)
+        function triggerImport() {
+            document.getElementById('file-import').click();
+        }
+
+        function handleImport(input) {
+            const file = input.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const content = e.target.result;
+                    // Try parsing as JSON first
+                    const imported = JSON.parse(content);
+                    if(Array.isArray(imported)) {
+                        // Assume array of nodes
+                        currentConfig.nodes = imported;
+                    } else if(imported.nodes) {
+                        // Assume full config object
+                        currentConfig.nodes = imported.nodes;
+                    } else {
+                        throw new Error('Format unknown');
+                    }
+                    saveConfig();
+                    renderNodes();
+                    alert('导入成功！');
+                } catch(err) {
+                    alert('导入失败：文件格式错误 (需为JSON格式)');
+                }
+            };
+            reader.readAsText(file);
+            input.value = ''; // reset
+        }
+
+        // 背景设置逻辑
+        function updateBgSettings() {
+            const mode = document.getElementById('bg-mode').value;
+            // Hide all panels first
+            document.querySelectorAll('.bg-settings-panel').forEach(p => p.style.display = 'none');
+            
+            if(mode === 'gradient') {
+                document.getElementById('setting-gradient').style.display = 'block';
+            } else if(mode === 'image') {
+                document.getElementById('setting-image').style.display = 'block';
+            } else if(mode === 'video') {
+                document.getElementById('setting-video').style.display = 'block';
+            }
+            
+            updatePreview();
+        }
+
+        function setGradient(start, end) {
+            const val = `linear-gradient(180deg, ${start} 0%, ${end} 100%)`;
+            currentConfig.background.mode = 'gradient';
+            currentConfig.background.value = val;
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const mode = document.getElementById('bg-mode').value;
+            const preview = document.getElementById('bg-preview-box');
+            
+            if(mode === 'gradient') {
+                if(currentConfig.background.mode === 'gradient') {
+                    preview.style.background = currentConfig.background.value;
+                } else {
+                    preview.style.background = 'linear-gradient(180deg, #E6F0FF 0%, #F7F8FA 100%)';
+                }
+                preview.innerHTML = '<div style="background: rgba(255,255,255,0.8); padding: 8px 16px; border-radius: 20px;">渐变背景</div>';
+            } else if(mode === 'image') {
+                const url = document.getElementById('bg-image-url').value;
+                if(url) {
+                    preview.style.background = `url(${url})`;
+                    preview.style.backgroundSize = 'cover';
+                    preview.innerHTML = '';
+                } else {
+                    preview.style.background = '#eee';
+                    preview.innerHTML = '请输入图片URL';
+                }
+            } else if(mode === 'dynamic') {
+                preview.style.background = '#000';
+                preview.innerHTML = '<div style="color:white">动态粒子效果 (前端页面显示)</div>';
+            } else if(mode === 'video') {
+                preview.style.background = '#000';
+                if (currentConfig.background.mode === 'video-blob') {
+                     preview.innerHTML = '<div style="color:white;text-align:center">已设置本地视频<br><span style="font-size:12px;opacity:0.7">预览需重新上传或在前台查看</span></div>';
+                } else {
+                     preview.innerHTML = '<div style="color:white">请上传视频文件</div>';
+                }
+            }
+        }
+
+        function saveBackground() {
+            const mode = document.getElementById('bg-mode').value;
+            
+            if(mode === 'image') {
+                currentConfig.background.mode = 'image';
+                currentConfig.background.image = document.getElementById('bg-image-url').value;
+            } else if (mode === 'gradient') {
+                currentConfig.background.mode = 'gradient';
+                if(!currentConfig.background.value) {
+                     currentConfig.background.value = 'linear-gradient(180deg, #E6F0FF 0%, #F7F8FA 100%)';
+                }
+            } else if (mode === 'dynamic') {
+                currentConfig.background.mode = 'dynamic';
+            } else if (mode === 'video') {
+                const fileInput = document.getElementById('bg-video-file');
+                if(fileInput.files.length > 0) {
+                     currentConfig.background.mode = 'video-blob';
+                } else if(currentConfig.background.mode === 'video-blob') {
+                     // Keep existing
+                } else {
+                     alert('请先上传视频文件');
+                     return;
+                }
+            }
+            
+            saveConfig();
+            alert('背景设置已保存，刷新前端页面生效');
+        }
+
+
+    </script>
+</body>
+</html>

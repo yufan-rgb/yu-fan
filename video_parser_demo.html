@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全网VIP视频解析助手 - 4K极致版</title>
+    <!-- 引入 DPlayer 和 HLS.js -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js/dist/hls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.js"></script>
+    <style>
+        :root {
+            /* 豆包风格配色 2.0 - 柔和渐变版 */
+            --primary-color: #4D7FFF;       /* 品牌蓝 */
+            --primary-hover: #3D66CC;       /* 深蓝悬停 */
+            --bg-gradient-start: #E6F0FF;   /* 背景渐变始 */
+            --bg-gradient-end: #F7F8FA;     /* 背景渐变终 */
+            --card-bg: #FFFFFF;             /* 卡片背景 */
+            --text-main: #1F2329;           /* 主要文字 */
+            --text-sub: #8F959E;            /* 次要文字 */
+            --border-color: #DEE0E3;        /* 边框颜色 */
+            --input-bg: #F2F3F5;            /* 输入框背景 */
+            --shadow: 0 8px 24px rgba(77, 127, 255, 0.06);
+            --radius-lg: 24px;              /* 大圆角 */
+            --radius-md: 12px;              /* 中圆角 */
+            --radius-sm: 8px;               /* 小圆角 */
+            --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(180deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            background-attachment: fixed; /* 背景固定 */
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            transition: transform 0.3s ease;
+        }
+
+        /* 头部区域 */
+        .header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 12px;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            font-size: 15px;
+            color: var(--text-sub);
+            line-height: 1.6;
+        }
+
+        /* 模式切换开关 */
+        .mode-switch {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 8px 24px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            background: white;
+            color: var(--text-sub);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn:hover {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .mode-btn.active {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+            box-shadow: 0 4px 12px rgba(77, 127, 255, 0.2);
+        }
+
+        /* 核心播放区 */
+        .player-box {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none; /* 默认隐藏，加载时显示 */
+        }
+
+        #dplayer-container {
+            width: 100%;
+            height: 100%;
+            display: none; /* 默认隐藏 */
+        }
+
+        /* 占位图与加载动画 */
+        .placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a1a, #2d3436);
+            color: rgba(255,255,255,0.9);
+            z-index: 1;
+        }
+
+        .placeholder-icon {
+            font-size: 56px;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            opacity: 0.9;
+        }
+
+        .loader {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(255,255,255,0.2);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 1s linear infinite;
+            z-index: 2;
+        }
+
+        @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+        /* 高级控制栏 */
+        .advanced-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            gap: 8px;
+            padding: 12px;
+            background: #F7F9FC;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+        }
+
+        .ctrl-btn {
+            padding: 8px 4px;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 12px;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--primary-color);
+            border-color: var(--primary-color);
+            background: #EFF4FF;
+        }
+
+        /* 控制栏 */
+        .controls-area {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* 输入框组合 */
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            background: var(--input-bg);
+            padding: 8px;
+            border-radius: var(--radius-md);
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .input-wrapper:focus-within {
+            background: white;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(77, 127, 255, 0.1);
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 12px 16px;
+            font-size: 16px;
+            color: var(--text-main);
+            min-width: 0;
+        }
+
+        input[type="text"]::placeholder {
+            color: #BBB;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0 32px;
+            border-radius: var(--radius-sm);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(77, 127, 255, 0.3);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary:disabled {
+            background: #CCC;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 接口选择与辅助按钮 */
+        .options-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .select-wrapper {
+            flex: 1;
+            min-width: 300px;
+            position: relative;
+        }
+
+        .select-wrapper::after {
+            content: '';
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 10px;
+            height: 6px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%238F959E' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            pointer-events: none;
+        }
+
+        select {
+            width: 100%;
+            appearance: none;
+            background: var(--input-bg);
+            border: 1px solid transparent;
+            padding: 12px 40px 12px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        select:hover {
+            background: #EAEBEC;
+        }
+
+        select:focus {
+            background: white;
+            border-color: var(--primary-color);
+        }
+
+        .tools-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-tool {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 10px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-tool:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background: #F7F9FF;
+        }
+
+        .btn-tool svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* 底部提示 */
+        .footer-tips {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-sub);
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* 剧场模式样式 */
+        body.theatre-mode .header,
+        body.theatre-mode .input-wrapper,
+        body.theatre-mode .options-bar,
+        body.theatre-mode .footer-tips,
+        body.theatre-mode .advanced-controls {
+            display: none !important;
+        }
+
+        body.theatre-mode .main-container {
+            width: 100%;
+            max-width: 100%;
+            height: 100vh;
+            padding: 0;
+            border-radius: 0;
+            background: black;
+        }
+
+        body.theatre-mode .player-box {
+            height: 100vh;
+            border-radius: 0;
+            aspect-ratio: auto;
+        }
+
+        /* 动态背景动画 */
+        @keyframes dynamic-bg {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        body.dynamic-bg {
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: dynamic-bg 15s ease infinite;
+        }
+
+        /* 视频动态背景 */
+        #bg-video {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            min-width: 100%;
+            min-height: 100%;
+            z-index: -1;
+            object-fit: cover;
+            display: none;
+        }
+
+        /* 后台入口按钮 */
+        .admin-entry {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        .btn-admin {
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 20px;
+            color: var(--text-main);
+            font-size: 14px;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: all 0.3s;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+        .btn-admin:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            body { padding: 16px; }
+            .main-container { padding: 24px; border-radius: 16px; }
+            .options-bar { flex-direction: column; align-items: stretch; }
+            .select-wrapper { min-width: 100%; }
+            .tools-group { justify-content: space-between; }
+            .btn-tool { flex: 1; justify-content: center; }
+            .advanced-controls { grid-template-columns: repeat(4, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 动态视频背景 -->
+    <video id="bg-video" autoplay muted loop playsinline></video>
+
+    <div class="main-container">
+        <!-- 后台入口 -->
+        <div class="admin-entry">
+            <a href="admin.html" class="btn-admin" target="_blank">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                管理后台
+            </a>
+        </div>
+
+        <div class="header">
+            <h1>VIP 视频解析助手</h1>
+            <p>支持腾讯、爱奇艺、优酷、芒果、B站等全网VIP视频 | 4K原画 | 极速秒播</p>
+            <div class="mode-switch">
+                <button class="mode-btn active" onclick="switchMode('vip')" id="btn-mode-vip">VIP解析模式</button>
+                <button class="mode-btn" onclick="switchMode('direct')" id="btn-mode-direct">直连播放模式</button>
+            </div>
+        </div>
+
+        <div class="input-wrapper">
+            <input type="text" id="video-url" value="https://v.qq.com/x/cover/mzc00200xf3rir6/d41016ifc71.html" placeholder="在此粘贴视频播放页链接 (例如: https://v.qq.com/x/cover/...)">
+            <button class="btn-primary" id="parse-btn" onclick="startParse()">立即播放</button>
+        </div>
+
+        <div class="player-box">
+            <div class="placeholder" id="placeholder">
+                <div class="placeholder-icon">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                </div>
+                <div style="font-size: 16px;">点击“立即播放”开始观看</div>
+            </div>
+            <div class="loader" id="loader"></div>
+            <iframe id="main-player" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+            <div id="dplayer-container"></div>
+        </div>
+
+        <div class="controls-area">
+            <div class="options-bar" id="vip-options">
+                <div class="select-wrapper">
+                    <select id="api-select" onchange="changeLine()">
+                        <optgroup label="🏆 4K纯净 (画质优先)">
+                            <option value="https://jx.xmflv.com/?url=" selected>线路1 [虾米] - 4K/1080P | 推荐首选</option>
+                            <option value="https://jx.777jiexi.com/player/?url=">线路2 [777] - 4K超清 | 极速秒播</option>
+                            <option value="https://jx.jsonplayer.com/player/?url=">线路3 [JSON] - 纯净无广 | 稳定</option>
+                            <option value="https://jx.4kdv.com/?url=">线路4 [4KDV] - 专线4K | 极致画质</option>
+                        </optgroup>
+                        
+                        <optgroup label="🚀 极速解析 (速度优先)">
+                            <option value="https://jx.bozrc.com:4433/player/?url=">线路5 [B站] - 综合极速</option>
+                            <option value="https://www.8090g.cn/?url=">线路6 [8090] - 快速稳定</option>
+                            <option value="https://jx.m3u8.tv/jiexi/?url=">线路7 [M3U8] - 移动端适配</option>
+                        </optgroup>
+
+                        <optgroup label="�️ 备用接口 (兼容性)">
+                            <option value="https://im1907.top/?jx=">线路8 [1907] - 经典老牌</option>
+                            <option value="https://www.yemu.xyz/?url=">线路9 [夜幕] - 智能解析</option>
+                            <option value="https://bd.jx.cn/?url=">线路10 [冰豆] - 备用推荐</option>
+                            <option value="https://www.ckplayer.vip/jiexi/?url=">线路11 [CK] - 全网通用</option>
+                        </optgroup>
+                    </select>
+                </div>
+                
+                <div class="tools-group">
+                    <button class="btn-tool" onclick="openNewWindow()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        新窗口
+                    </button>
+                    <button class="btn-tool" onclick="copyUrl()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        复制链接
+                    </button>
+                </div>
+            </div>
+
+            <!-- 高级控制面板 (仅直连模式显示) -->
+            <div class="advanced-controls" id="advanced-controls" style="display: none;">
+                <button class="ctrl-btn" onclick="player.play()">播放</button>
+                <button class="ctrl-btn" onclick="player.pause()">暂停</button>
+                <button class="ctrl-btn" onclick="player.playOrPause()">播放/暂停</button>
+                <button class="ctrl-btn" onclick="player.screenshot()">截图</button>
+                <button class="ctrl-btn" onclick="player.webFull()">网页全屏</button>
+                <button class="ctrl-btn" onclick="player.full()">进入全屏</button>
+                <button class="ctrl-btn" onclick="player.playbackRate(1.5)">1.5x速</button>
+                <button class="ctrl-btn" onclick="player.playbackRate(2.0)">2.0x速</button>
+                <button class="ctrl-btn" onclick="player.seek(player.time() + 10)">快进10s</button>
+                <button class="ctrl-btn" onclick="player.seek(player.time() - 10)">快退10s</button>
+                <button class="ctrl-btn" onclick="player.muted()">静音</button>
+                <button class="ctrl-btn" onclick="player.exitMuted()">取消静音</button>
+            </div>
+        </div>
+
+        <div class="footer-tips">
+            <p>⚠️ 免责声明：本工具仅供个人学习技术研究使用，视频版权归源平台所有，请勿用于非法商业用途。</p>
+            <p>💡 使用技巧：若当前线路播放失败或卡顿，请尝试切换其他线路。推荐优先使用 [虾米] 或 [4K源]。</p>
+        </div>
+    </div>
+
+    <script>
+        const videoPlayer = document.getElementById('main-player');
+        const dplayerContainer = document.getElementById('dplayer-container');
+        const placeholder = document.getElementById('placeholder');
+        const loader = document.getElementById('loader');
+        const inputUrl = document.getElementById('video-url');
+        const apiSelect = document.getElementById('api-select');
+        const parseBtn = document.getElementById('parse-btn');
+        const vipOptions = document.getElementById('vip-options');
+        const advancedControls = document.getElementById('advanced-controls');
+        
+        // --- IndexedDB 核心逻辑 (新增) ---
+        const DB_NAME = 'YuFanPlayerDB';
+        const STORE_NAME = 'assets';
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, 1);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = (e) => resolve(e.target.result);
+                request.onerror = (e) => reject(e);
+            });
+        }
+
+        async function getFileFromDB(key) {
+            try {
+                const db = await initDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const store = tx.objectStore(STORE_NAME);
+                    const request = store.get(key);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = (e) => reject(e);
+                });
+            } catch(e) {
+                console.error("DB Get Error", e);
+                return null;
+            }
+        }
+
+        // --- 核心配置加载逻辑 (升级版) ---
+        async function loadUserConfig() {
+            const saved = localStorage.getItem('yuFanConfig');
+            if (saved) {
+                try {
+                    const config = JSON.parse(saved);
+                    // 优先加载节点，解决“新增节点不显示”问题
+                    if (config.nodes && config.nodes.length > 0) {
+                        renderApiOptions(config.nodes);
+                    }
+                    // 异步加载背景
+                    if (config.background) {
+                        await applyBackground(config.background);
+                    }
+                } catch(e) {
+                    console.error('配置加载失败:', e);
+                }
+            }
+        }
+
+        // 监听跨标签页配置变更 (自动同步后台修改)
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'yuFanConfig') {
+                loadUserConfig();
+                showToast('配置已自动同步');
+            }
+        });
+
+        async function applyBackground(bg) {
+            document.body.classList.remove('dynamic-bg');
+            document.body.style.background = '';
+            document.body.style.backgroundImage = '';
+            const bgVideo = document.getElementById('bg-video');
+            
+            // 清理旧视频源
+            if(bgVideo) {
+                bgVideo.style.display = 'none';
+                if (bgVideo.src.startsWith('blob:')) {
+                    URL.revokeObjectURL(bgVideo.src);
+                }
+                bgVideo.src = '';
+            }
+            
+            if (bg.mode === 'gradient') {
+                document.body.style.background = bg.value;
+                document.body.style.backgroundAttachment = 'fixed';
+            } else if (bg.mode === 'image') {
+                if (bg.image) {
+                    document.body.style.backgroundImage = `url(${bg.image})`;
+                    document.body.style.backgroundSize = 'cover';
+                    document.body.style.backgroundPosition = 'center';
+                    document.body.style.backgroundAttachment = 'fixed';
+                }
+            } else if (bg.mode === 'dynamic') {
+                document.body.classList.add('dynamic-bg');
+            } else if (bg.mode === 'video') {
+                if (bg.videoUrl && bgVideo) {
+                    bgVideo.src = bg.videoUrl;
+                    bgVideo.style.display = 'block';
+                    bgVideo.play().catch(e => console.log('Autoplay blocked', e));
+                }
+            } else if (bg.mode === 'video-blob') {
+                // 本地视频模式 (IndexedDB)
+                if (bgVideo) {
+                    const file = await getFileFromDB('bgVideo');
+                    if (file) {
+                        const url = URL.createObjectURL(file);
+                        bgVideo.src = url;
+                        bgVideo.style.display = 'block';
+                        bgVideo.play().catch(e => console.log('Autoplay blocked', e));
+                    } else {
+                        showToast('未找到本地视频文件，请在后台重新上传');
+                    }
+                }
+            }
+        }
+
+        function renderApiOptions(nodes) {
+            const select = document.getElementById('api-select');
+            // 记住当前选中的值，避免重绘后丢失
+            const currentVal = select.value;
+            select.innerHTML = '';
+            
+            // 按分组整理节点
+            const groups = {};
+            nodes.forEach(node => {
+                const groupName = node.group || '默认分组';
+                if (!groups[groupName]) groups[groupName] = [];
+                groups[groupName].push(node);
+            });
+
+            // 渲染分组和选项
+            for (const [groupName, groupNodes] of Object.entries(groups)) {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = groupName;
+                
+                groupNodes.forEach(node => {
+                    const option = document.createElement('option');
+                    option.value = node.url;
+                    option.textContent = node.name;
+                    optgroup.appendChild(option);
+                });
+                
+                select.appendChild(optgroup);
+            }
+            
+            // 恢复选中值或默认第一个
+            if (currentVal && Array.from(select.options).some(opt => opt.value === currentVal)) {
+                select.value = currentVal;
+            } else if (select.options.length > 0) {
+                select.selectedIndex = 0;
+            }
+        }
+
+        // 初始化执行
+        loadUserConfig();
+
+        let currentMode = 'vip'; // 'vip' or 'direct'
+        let dp = null;
+
+        // 模式切换
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // 更新按钮状态
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-mode-${mode}`).classList.add('active');
+
+            // 重置播放区
+            placeholder.style.display = 'flex';
+            loader.style.display = 'none';
+            videoPlayer.style.display = 'none';
+            dplayerContainer.style.display = 'none';
+            videoPlayer.src = ''; // 停止iframe加载
+            
+            if (dp) {
+                dp.destroy();
+                dp = null;
+            }
+
+            // 更新控制栏
+            if (mode === 'vip') {
+                vipOptions.style.display = 'flex';
+                advancedControls.style.display = 'none';
+                inputUrl.placeholder = "在此粘贴视频播放页链接 (例如: https://v.qq.com/x/cover/...)";
+            } else {
+                vipOptions.style.display = 'none';
+                advancedControls.style.display = 'grid';
+                inputUrl.placeholder = "在此粘贴M3U8或MP4直连地址 (例如: http://example.com/video.m3u8)";
+            }
+        }
+
+        function startParse() {
+            const url = inputUrl.value.trim();
+            if (!url) {
+                showToast('请先输入视频链接');
+                return;
+            }
+
+            if (!url.startsWith('http')) {
+                showToast('请输入正确的HTTP/HTTPS链接');
+                return;
+            }
+
+            // 更新UI状态
+            placeholder.style.display = 'none';
+            loader.style.display = 'block';
+            parseBtn.disabled = true;
+            parseBtn.innerHTML = '加载中...';
+
+            if (currentMode === 'vip') {
+                // VIP解析模式
+                videoPlayer.style.display = 'none';
+                dplayerContainer.style.display = 'none';
+                
+                const api = apiSelect.value;
+                videoPlayer.src = api + url;
+
+                videoPlayer.onload = function() {
+                    loader.style.display = 'none';
+                    videoPlayer.style.display = 'block';
+                    parseBtn.disabled = false;
+                    parseBtn.innerHTML = '立即播放';
+                };
+
+                // 超时处理
+                setTimeout(() => {
+                    if(videoPlayer.style.display === 'none') {
+                        loader.style.display = 'none';
+                        videoPlayer.style.display = 'block';
+                        parseBtn.disabled = false;
+                        parseBtn.innerHTML = '立即播放';
+                    }
+                }, 2500);
+
+            } else {
+                // 直连播放模式 (DPlayer)
+                videoPlayer.style.display = 'none';
+                dplayerContainer.style.display = 'block';
+                
+                // 销毁旧实例
+                if (dp) {
+                    dp.destroy();
+                }
+
+                // 初始化DPlayer
+                dp = new DPlayer({
+                    container: dplayerContainer,
+                    video: {
+                        url: url,
+                        type: 'auto', // 自动识别类型 (m3u8/mp4)
+                    },
+                    autoplay: true,
+                    theme: '#4D7FFF',
+                    lang: 'zh-cn',
+                    screenshot: true,
+                    hotkey: true,
+                    preload: 'auto',
+                    volume: 0.7,
+                    mutex: true,
+                });
+
+                // 监听加载完成
+                dp.on('canplay', () => {
+                    loader.style.display = 'none';
+                    parseBtn.disabled = false;
+                    parseBtn.innerHTML = '立即播放';
+                    showToast('视频加载成功');
+                });
+
+                dp.on('error', () => {
+                    loader.style.display = 'none';
+                    parseBtn.disabled = false;
+                    parseBtn.innerHTML = '立即播放';
+                    showToast('视频加载失败，请检查链接有效性');
+                });
+            }
+        }
+
+        function changeLine() {
+            if (currentMode === 'vip') {
+                const url = inputUrl.value.trim();
+                if (url && videoPlayer.src) {
+                    startParse();
+                }
+            }
+        }
+
+        // ----------------------------------------------------------------
+        // 播放器高级API封装 (适配用户需求)
+        // ----------------------------------------------------------------
+        const player = {
+            _transformState: { scale: 1, rotate: 0 },
+            
+            _check: function() {
+                if (currentMode !== 'direct' || !dp) {
+                    showToast('请先切换到直连模式并播放视频');
+                    return false;
+                }
+                return true;
+            },
+
+            _updateTransform: function() {
+                if (!dp || !dp.video) return;
+                dp.video.style.transform = `scale(${this._transformState.scale}) rotate(${this._transformState.rotate}deg)`;
+            },
+            
+            play: function() { if(this._check()) dp.play(); },
+            pause: function() { if(this._check()) dp.pause(); },
+            playOrPause: function() { if(this._check()) dp.toggle(); },
+            muted: function() { if(this._check()) dp.volume(0, true, true); },
+            exitMuted: function() { if(this._check()) dp.volume(0.7, true, true); },
+            volume: function(num) { if(this._check()) dp.volume(num, true, true); },
+            duration: function() { return this._check() ? dp.video.duration : 0; },
+            time: function() { return this._check() ? dp.video.currentTime : 0; },
+            seek: function(time) { if(this._check()) dp.seek(time); },
+            loop: function(bool) { 
+                if(this._check()) {
+                    dp.video.loop = bool;
+                    showToast(bool ? '已开启循环播放' : '已关闭循环播放');
+                }
+            },
+            full: function() { if(this._check()) dp.fullScreen.request('browser'); },
+            exitFull: function() { if(this._check()) dp.fullScreen.cancel('browser'); },
+            fullOrExit: function() { if(this._check()) dp.fullScreen.toggle('browser'); },
+            webFull: function() { if(this._check()) dp.fullScreen.request('web'); },
+            exitWebFull: function() { if(this._check()) dp.fullScreen.cancel('web'); },
+            
+            theatre: function() { 
+                document.body.classList.add('theatre-mode');
+                if(this._check()) dp.notice('已进入剧场模式 (按ESC退出)');
+            },
+            exitTheatre: function() { 
+                document.body.classList.remove('theatre-mode');
+            },
+            
+            fastBack: function(num) { if(this._check()) dp.seek(dp.video.currentTime - (num || 10)); },
+            fastNext: function(num) { if(this._check()) dp.seek(dp.video.currentTime + (num || 10)); },
+            bar: function(bool) { if(this._check()) bool ? dp.controller.show() : dp.controller.hide(); },
+            rightBar: function(bool) { showToast('右侧栏不支持'); },
+            
+            screenshot: function() { 
+                if(this._check()) {
+                    const btn = dplayerContainer.querySelector('.dplayer-icon-camera');
+                    if(btn) btn.click();
+                    else showToast('截图功能需视频源支持跨域');
+                }
+            },
+            closeScreenshot: function(bool) { /* UI自动处理 */ },
+            
+            smallWindows: function(bool) { 
+                if(this._check()) {
+                    if(bool) {
+                        if (!document.pictureInPictureElement) {
+                            dp.video.requestPictureInPicture().catch(err => showToast('小窗模式失败: ' + err));
+                        }
+                    } else {
+                        if (document.pictureInPictureElement) {
+                            document.exitPictureInPicture();
+                        }
+                    }
+                }
+            },
+            
+            message: function(str) { if(this._check()) dp.notice(str); },
+            closeFrontAd: function() { showToast('无贴片广告'); },
+            fps: function() { return 'N/A'; },
+            width: function() { return dplayerContainer.clientWidth; },
+            height: function() { return dplayerContainer.clientHeight; },
+            videoWidth: function() { return this._check() ? dp.video.videoWidth : 0; },
+            videoHeight: function() { return this._check() ? dp.video.videoHeight : 0; },
+            
+            zoom: function(num) { 
+                if(this._check()) {
+                    // num: 100, 75, 50
+                    this._transformState.scale = num / 100;
+                    this._updateTransform();
+                    dp.notice(`画面缩放: ${num}%`);
+                }
+            },
+            
+            rotate: function(num) { 
+                if(this._check()) {
+                    // num: 0, 90, 180, 270
+                    this._transformState.rotate = num;
+                    this._updateTransform();
+                    dp.notice(`画面旋转: ${num}°`);
+                }
+            },
+            
+            track: function(i) { showToast('字幕切换暂未适配'); },
+            layer: function(obj, bar) { showToast('图层功能暂未适配'); },
+            closeLayer: function(ele) { showToast('图层功能暂未适配'); },
+            
+            playbackRate: function(rate) { 
+                if(this._check()) {
+                    if(rate) dp.speed(rate); 
+                    else return dp.video.playbackRate;
+                }
+            },
+            
+            definition: function(i) { showToast('清晰度切换需多源支持'); },
+            cookie: function(name) { return document.cookie; },
+            
+            remove: function() { 
+                if(this._check()) {
+                    dp.destroy();
+                    dp = null;
+                    dplayerContainer.innerHTML = '';
+                    showToast('播放器已销毁');
+                }
+            },
+            
+            addListener: function(name, callback) { if(this._check()) dp.on(name, callback); },
+            removeListener: function(name, callback) { if(this._check()) dp.off(name, callback); },
+            vars: function(obj) { console.log('vars update', obj); }
+        };
+
+        // 监听 ESC 退出剧场模式
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.body.classList.contains('theatre-mode')) {
+                player.exitTheatre();
+            }
+        });
+
+        function openNewWindow() {
+            const url = inputUrl.value.trim();
+            if (currentMode === 'vip') {
+                const api = apiSelect.value;
+                if (url) window.open(api + url, '_blank');
+                else showToast('请先输入视频链接');
+            } else {
+                showToast('直连模式不支持新窗口打开解析');
+            }
+        }
+
+        function copyUrl() {
+            const url = inputUrl.value.trim();
+            if (!url) {
+                showToast('请先输入视频链接');
+                return;
+            }
+            
+            let fullUrl = url;
+            if (currentMode === 'vip') {
+                const api = apiSelect.value;
+                fullUrl = api + url;
+            }
+            
+            navigator.clipboard.writeText(fullUrl).then(() => {
+                showToast('链接已复制');
+            }).catch(() => {
+                showToast('复制失败，请手动复制');
+            });
+        }
+
+        // 简单的Toast提示
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.style.position = 'fixed';
+            toast.style.top = '20px';
+            toast.style.left = '50%';
+            toast.style.transform = 'translateX(-50%)';
+            toast.style.background = 'rgba(0,0,0,0.8)';
+            toast.style.color = 'white';
+            toast.style.padding = '10px 20px';
+            toast.style.borderRadius = '20px';
+            toast.style.zIndex = '9999';
+            toast.style.fontSize = '14px';
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.remove();
+            }, 2000);
+        }
+
+        // 回车支持
+        inputUrl.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') startParse();
+        });
+    </script>
+</body>
+</html>
